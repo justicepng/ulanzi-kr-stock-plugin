@@ -19,6 +19,9 @@ const LOCAL_RELAY_BASE = "http://127.0.0.1:18765";
 let relayStartAttempted = false;
 let cachedEtfList = null;
 let cachedEtfTime = 0;
+const quoteCache = new Map(); // upperCode -> { data, time }
+const QUOTE_CACHE_TTL_MS = 5000;
+let addSlot = 0;
 const DEFAULT_SETTINGS = {
   stockCode: "005930",
   stockName: "삼성전자",
@@ -340,33 +343,52 @@ function normalizeYahoo(raw, code, gMeta) {
 async function fetchDirectQuote(code) {
   const cleanCode = (code || "005930").trim();
   const upper = cleanCode.toUpperCase();
+  const ts = Date.now();
 
   if (isDomesticIndex(upper)) {
-    const raw = await fetchJson(
-      `https://m.stock.naver.com/api/index/${encodeURIComponent(upper)}/basic?_t=${Date.now()}`
-    );
-    const data = normalizeNaver(raw, cleanCode, true);
-    if (!data) throw new Error("지수/선물 응답 형식 오류");
-    return data;
+    const urls = [
+      `https://m.stock.naver.com/api/index/${encodeURIComponent(upper)}/basic?_t=${ts}`,
+      `https://polling.finance.naver.com/api/realtime/domestic/index/${encodeURIComponent(upper)}?_t=${ts}`,
+    ];
+    let lastErr = new Error("지수/선물 응답 형식 오류");
+    for (const u of urls) {
+      try {
+        const raw = await fetchJson(u);
+        const data = normalizeNaver(raw, cleanCode, true);
+        if (data) return data;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr;
   }
 
   const gMeta = getGlobalMeta(upper);
   if (gMeta || !(/^[0-9A-Za-z]{6}$/.test(cleanCode) && /\d/.test(cleanCode))) {
     const yahooSym = gMeta?.yahoo || upper;
     const raw = await fetchJson(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=1d&_t=${Date.now()}`
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=1d&_t=${ts}`
     );
     const data = normalizeYahoo(raw, cleanCode, gMeta);
     if (!data) throw new Error("해외 시세 응답 오류");
     return data;
   }
 
-  const raw = await fetchJson(
-    `https://m.stock.naver.com/api/stock/${encodeURIComponent(cleanCode)}/basic?_t=${Date.now()}`
-  );
-  const data = normalizeNaver(raw, cleanCode, false);
-  if (!data) throw new Error("국내 주식 응답 오류");
-  return data;
+  const stockUrls = [
+    `https://m.stock.naver.com/api/stock/${encodeURIComponent(cleanCode)}/basic?_t=${ts}`,
+    `https://polling.finance.naver.com/api/realtime/domestic/stock/${encodeURIComponent(cleanCode)}?_t=${ts}`,
+  ];
+  let lastErr = new Error("국내 주식 응답 오류");
+  for (const u of stockUrls) {
+    try {
+      const raw = await fetchJson(u);
+      const data = normalizeNaver(raw, cleanCode, false);
+      if (data) return data;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
 }
 
 function tryStartLocalRelay() {
@@ -400,28 +422,39 @@ async function fetchRelayQuote(code, timeoutMs = 2000) {
 }
 
 async function fetchRealtimeQuote(code, dataSource = "direct") {
+  const upper = String(code || "005930").trim().toUpperCase();
+  const cached = quoteCache.get(upper);
+  if (cached && Date.now() - cached.time < QUOTE_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  let result;
   if (dataSource === "relay") {
     try {
-      return await fetchRelayQuote(code, 3000);
+      result = await fetchRelayQuote(code, 6000);
     } catch {
       tryStartLocalRelay();
       await new Promise((r) => setTimeout(r, 1200));
       try {
-        return await fetchRelayQuote(code, 3000);
+        result = await fetchRelayQuote(code, 6000);
       } catch {
-        // Fallback to direct HTTPS so button never stays broken
-        return await fetchDirectQuote(code);
+        result = await fetchDirectQuote(code);
       }
     }
-  }
-  if (dataSource === "auto") {
+  } else if (dataSource === "auto") {
     try {
-      return await fetchRelayQuote(code, 1800);
+      result = await fetchRelayQuote(code, 6000);
     } catch {
-      return await fetchDirectQuote(code);
+      result = await fetchDirectQuote(code);
     }
+  } else {
+    result = await fetchDirectQuote(code);
   }
-  return await fetchDirectQuote(code);
+
+  if (result) {
+    quoteCache.set(upper, { data: result, time: Date.now() });
+  }
+  return result;
 }
 
 async function getEtfListNode() {
@@ -738,8 +771,13 @@ ws.onmessage = (evt) => {
       if (!data.param?.stockCode) {
         sendParamFromPlugin(state, state.settings);
       }
-      updateContext(context);
-      resetTimer(context);
+      if (state.initialTimer) clearTimeout(state.initialTimer);
+      const delayMs = (addSlot++ % 16) * 150;
+      state.initialTimer = setTimeout(() => {
+        state.initialTimer = null;
+        updateContext(context);
+        resetTimer(context);
+      }, delayMs);
       break;
     }
     case "paramfromapp":
@@ -769,7 +807,11 @@ ws.onmessage = (evt) => {
           });
         break;
       }
-      const { context } = ensureContext(data);
+      const { context, state } = ensureContext(data);
+      if (state.initialTimer) {
+        clearTimeout(state.initialTimer);
+        state.initialTimer = null;
+      }
       updateContext(context);
       resetTimer(context);
       break;
@@ -790,6 +832,7 @@ ws.onmessage = (evt) => {
         for (const item of data.param) {
           const context = encodeContext(item);
           const state = contexts.get(context);
+          if (state?.initialTimer) clearTimeout(state.initialTimer);
           if (state?.timer) clearInterval(state.timer);
           contexts.delete(context);
         }
@@ -803,6 +846,7 @@ ws.onmessage = (evt) => {
 
 ws.onclose = () => {
   for (const state of contexts.values()) {
+    if (state.initialTimer) clearTimeout(state.initialTimer);
     if (state.timer) clearInterval(state.timer);
   }
   contexts.clear();
