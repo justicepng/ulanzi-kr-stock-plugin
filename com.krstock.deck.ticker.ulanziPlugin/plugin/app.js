@@ -395,10 +395,10 @@ function tryStartLocalRelay() {
   if (relayStartAttempted) return;
   relayStartAttempted = true;
   try {
-    const relayScript = path.resolve(__dirname, "..", "relay", "local-relay.ps1");
+    const relayVbs = path.resolve(__dirname, "..", "relay", "start-relay.vbs");
     const child = spawn(
-      "powershell.exe",
-      ["-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", relayScript],
+      "wscript.exe",
+      ["//B", "//Nologo", relayVbs],
       { detached: true, stdio: "ignore", windowsHide: true }
     );
     child.unref();
