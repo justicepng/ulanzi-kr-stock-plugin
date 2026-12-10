@@ -40,14 +40,14 @@ const DOMESTIC_INDICES = {
 };
 
 const GLOBAL_SYMBOLS = {
-  NQCV1:     { name: "나스닥100 선물", market: "FUTURES", yahoo: "NQ=F",     naverUrl: "https://m.stock.naver.com/marketindex/futures/NQcv1", decimals: 2 },
-  "NQ=F":    { name: "나스닥100 선물", market: "FUTURES", yahoo: "NQ=F",     naverUrl: "https://m.stock.naver.com/marketindex/futures/NQcv1", decimals: 2 },
-  ESCV1:     { name: "S&P500 선물",   market: "FUTURES", yahoo: "ES=F",     naverUrl: "https://m.stock.naver.com/marketindex/futures/EScv1", decimals: 2 },
-  "ES=F":    { name: "S&P500 선물",   market: "FUTURES", yahoo: "ES=F",     naverUrl: "https://m.stock.naver.com/marketindex/futures/EScv1", decimals: 2 },
-  YMCV1:     { name: "다우 선물",     market: "FUTURES", yahoo: "YM=F",     naverUrl: "https://m.stock.naver.com/marketindex/futures/YMcv1", decimals: 2 },
-  "YM=F":    { name: "다우 선물",     market: "FUTURES", yahoo: "YM=F",     naverUrl: "https://m.stock.naver.com/marketindex/futures/YMcv1", decimals: 2 },
-  RTYCV1:    { name: "러셀2000 선물", market: "FUTURES", yahoo: "RTY=F",    naverUrl: "https://m.stock.naver.com/marketindex/futures/RTYcv1", decimals: 2 },
-  "RTY=F":   { name: "러셀2000 선물", market: "FUTURES", yahoo: "RTY=F",    naverUrl: "https://m.stock.naver.com/marketindex/futures/RTYcv1", decimals: 2 },
+  NQCV1:     { name: "나스닥100 선물", market: "FUTURES", yahoo: "NQ=F",     naverUrl: "https://finance.yahoo.com/quote/NQ%3DF", decimals: 2 },
+  "NQ=F":    { name: "나스닥100 선물", market: "FUTURES", yahoo: "NQ=F",     naverUrl: "https://finance.yahoo.com/quote/NQ%3DF", decimals: 2 },
+  ESCV1:     { name: "S&P500 선물",   market: "FUTURES", yahoo: "ES=F",     naverUrl: "https://finance.yahoo.com/quote/ES%3DF", decimals: 2 },
+  "ES=F":    { name: "S&P500 선물",   market: "FUTURES", yahoo: "ES=F",     naverUrl: "https://finance.yahoo.com/quote/ES%3DF", decimals: 2 },
+  YMCV1:     { name: "다우 선물",     market: "FUTURES", yahoo: "YM=F",     naverUrl: "https://finance.yahoo.com/quote/YM%3DF", decimals: 2 },
+  "YM=F":    { name: "다우 선물",     market: "FUTURES", yahoo: "YM=F",     naverUrl: "https://finance.yahoo.com/quote/YM%3DF", decimals: 2 },
+  RTYCV1:    { name: "러셀2000 선물", market: "FUTURES", yahoo: "RTY=F",    naverUrl: "https://finance.yahoo.com/quote/RTY%3DF", decimals: 2 },
+  "RTY=F":   { name: "러셀2000 선물", market: "FUTURES", yahoo: "RTY=F",    naverUrl: "https://finance.yahoo.com/quote/RTY%3DF", decimals: 2 },
   ".IXIC":   { name: "나스닥 종합",     market: "US IDX",  yahoo: "^IXIC",    naverUrl: "https://stock.naver.com/world/index/.IXIC", decimals: 2 },
   ".NDX":    { name: "나스닥 100",      market: "US IDX",  yahoo: "^NDX",     naverUrl: "https://stock.naver.com/world/index/.NDX", decimals: 2 },
   ".INX":    { name: "S&P 500",         market: "US IDX",  yahoo: "^GSPC",    naverUrl: "https://stock.naver.com/world/index/.INX", decimals: 2 },
